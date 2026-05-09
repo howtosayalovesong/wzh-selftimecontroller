@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>王孜恒的时空管理器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#9333ea', /* 紫色系，代表智慧与专注 */
+                        secondary: '#7c3aed',
+                        accent: '#a855f7',
+                        light: '#f3f4f6',
+                        dark: '#1f2937'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .glass-effect {
+                background: rgba(255, 255, 255, 0.15);
+                backdrop-filter: blur(12px);
+                -webkit-backdrop-filter: blur(12px);
+                border: 1px solid rgba(255, 255, 255, 0.3);
+            }
+            .wzh-gradient {
+                background: linear-gradient(135deg, #9333ea 0%, #ec4899 100%);
+            }
+            .task-item {
+                transition: all 0.2s ease;
+            }
+            .task-item:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 10px 25px -12px rgba(147, 51, 234, 0.4);
+            }
+            .completed {
+                opacity: 0.6;
+                @apply line-through text-gray-500;
+            }
+            .pomodoro-running {
+                animation: pulse 1.5s infinite;
+            }
+            @keyframes pulse {
+                0% { box-shadow: 0 0 0 0 rgba(147, 51, 234, 0.7); }
+                70% { box-shadow: 0 0 0 15px rgba(147, 51, 234, 0); }
+                100% { box-shadow: 0 0 0 0 rgba(147, 51, 234, 0); }
+            }
+            .fade-in {
+                animation: fadeIn 0.5s ease-out forwards;
+            }
+            @keyframes fadeIn {
+                from { opacity: 0; transform: translateY(10px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-900 min-h-screen text-white">
+    <div class="container mx-auto px-4 py-6">
+        <!-- 状态栏 (显示王孜恒的特征时间与地点) -->
+        <div class="flex justify-between items-center mb-6 text-sm opacity-80 border-b border-purple-300 pb-4">
+            <div class="flex items-center">
+                <i class="fa fa-user-circle mr-2"></i> 用户: <span class="font-bold ml-1">王孜恒 (Wang Ziheng)</span>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div class="flex items-center"><i class="fa fa-map-marker mr-1"></i> 山东省 滨州市</div>
+                <div class="flex items-center"><i class="fa fa-calendar mr-1"></i> <span id="currentDateTime">2026-05-09 周六</span></div>
+            </div>
+        </div>
+
+        <!-- 标题 -->
+        <header class="text-center mb-8">
+            <h1 class="text-5xl font-extrabold mb-2 bg-clip-text text-transparent wzh-gradient">
+                王孜恒的时空管理器
+            </h1>
+            <p class="text-purple-200 text-lg">掌控时间，精进于2026 | 滨州</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- 左侧：核心控制区 (番茄钟 & 快捷添加) -->
+            <div class="lg:col-span-1 space-y-6">
+                <!-- 番茄钟模块 -->
+                <div class="bg-white/10 rounded-xl p-6 glass-effect backdrop-blur-lg border border-purple-300/20">
+                    <h2 class="text-2xl font-bold text-center mb-6 flex items-center justify-center">
+                        <i class="fa fa-clock-o mr-3"></i> 今日专注
+                    </h2>
+                    <div class="text-center">
+                        <div id="pomodoroTimer" class="text-6xl font-bold mb-4">25:00</div>
+                        <div id="timerStatus" class="text-xl text-purple-200 mb-6">准备开始</div>
+                        <div class="flex justify-center gap-4">
+                            <button id="startPomodoro" class="px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 rounded-lg hover:from-purple-700 hover:to-pink-700 transition-all transform hover:scale-105">
+                                <i class="fa fa-play mr-2"></i> 开始
+                            </button>
+                            <button id="resetPomodoro" class="px-6 py-3 bg-gray-600 rounded-lg hover:bg-gray-700 transition-all">
+                                <i class="fa fa-refresh mr-2"></i> 重置
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 快捷添加任务 -->
+                <div class="bg-white/10 rounded-xl p-6 glass-effect">
+                    <h2 class="text-2xl font-bold mb-4 flex items-center">
+                        <i class="fa fa-plus-circle mr-3"></i> 新建任务
+                    </h2>
+                    <form id="taskForm" class="space-y-4">
+                        <input type="text" id="taskInput" placeholder="输入今日要攻克的任务..." 
+                               class="w-full px-4 py-3 bg-white/20 border border-purple-300/30 rounded-md text-white placeholder-purple-100 focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                               required>
+                        <select id="taskPriority" class="w-full px-4 py-3 bg-white/20 border border-purple-300/30 rounded-md text-white">
+                            <option value="高">🔥 高优先级 (王孜恒必做)</option>
+                            <option value="中" selected>💡 中优先级</option>
+                            <option value="低">☁️ 低优先级</option>
+                        </select>
+                        <button type="submit" class="w-full py-3 bg-yellow-500 hover:bg-yellow-600 text-purple-900 font-bold rounded-md transition-colors">
+                            <i class="fa fa-check mr-2"></i> 添加到今日清单
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- 右侧：主内容区 (任务列表 & 统计) -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- 今日任务看板 -->
+                <div class="bg-white/10 rounded-xl p-6 glass-effect">
+                    <h2 class="text-3xl font-bold mb-6 flex items-center border-b border-purple-300/20 pb-4">
+                        <i class="fa fa-tasks mr-4"></i> 2026年5月9日 · 任务清单
+                    </h2>
+                    <ul id="taskList" class="space-y-3">
+                        <!-- 任务将通过JS动态生成 -->
+                        <li class="text-center text-purple-300">暂无任务，王孜恒快去添加吧！</li>
+                    </ul>
+                    <div id="taskStats" class="mt-6 pt-6 border-t border-purple-300/20 text-right text-sm text-purple-300 hidden">
+                        统计: <span id="completedCount">0</span>项已完成 / <span id="totalTasks">0</span>项总任务
+                    </div>
+                </div>
+
+                <!-- 系统信息卡 -->
+                <div class="bg-white/5 rounded-xl p-6 border border-purple-300/10">
+                    <h3 class="text-xl font-semibold mb-4 flex items-center">
+                        <i class="fa fa-info-circle mr-2"></i> 系统特征
+                    </h3>
+                    <p class="text-purple-200">
+                        <strong>用户标识:</strong> Wang Ziheng (王孜恒)<br>
+                        <strong>时空坐标:</strong> 2026年的滨州 · 时空节点 05-09<br>
+                        <strong>系统状态:</strong> 运行中 (v2.026)
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 通知组件 -->
+        <div id="notification" class="fixed bottom-6 right-6 px-6 py-4 bg-green-500 rounded-lg shadow-lg transform translate-y-full opacity-0 transition-all duration-300 z-50 hidden">
+            <span id="notificationMessage"></span>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let tasks = JSON.parse(localStorage.getItem('wzh_tasks_2026')) || [];
+        let timerInterval = null;
+        let timeLeft = 25 * 60; // 25分钟
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始化任务列表
+            renderTaskList();
+            
+            // 绑定表单事件
+            document.getElementById('taskForm').addEventListener('submit', addTask);
+            
+            // 番茄钟事件
+            document.getElementById('startPomodoro').addEventListener('click', togglePomodoro);
+            document.getElementById('resetPomodoro').addEventListener('click', resetPomodoro);
+
+            // 检查是否有新日期（模拟每日重置）
+            checkDateReset();
+        });
+
+        // 添加任务
+        function addTask(e) {
+            e.preventDefault();
+            const input = document.getElementById('taskInput');
+            const select = document.getElementById('taskPriority');
+            const taskText = input.value.trim();
+            const priority = select.value;
+
+            if (taskText) {
+                const newTask = {
+                    id: Date.now(),
+                    text: taskText,
+                    priority: priority,
+                    completed: false,
+                    createdAt: new Date().toISOString()
+                };
+                tasks.push(newTask);
+                saveTasks();
+                renderTaskList();
+                input.value = '';
+                showNotification(`任务 "${taskText}" 已添加！`);
+            }
+        }
+
+        // 渲染任务列表
+        function renderTaskList() {
+            const taskList = document.getElementById('taskList');
+            const statsContainer = document.getElementById('taskStats');
+            const completedCountEl = document.getElementById('completedCount');
+            const totalTasksEl = document.getElementById('totalTasks');
+
+            if (tasks.length === 0) {
+                taskList.innerHTML = '<li class="text-center py-8 text-purple-400 bg-white/5 rounded-lg"><i class="fa fa-sun-o mr-2"></i> 今日无事，王孜恒逍遥自在！</li>';
+                statsContainer.classList.add('hidden');
+                return;
+            }
+
+            // 排序：高优先级在前，未完成在前
+            const sortedTasks = tasks.sort((a, b) => {
+                const priorityOrder = { '高': 3, '中': 2, '低': 1 };
+                if (a.completed !== b.completed) return a.completed - b.completed;
+                return priorityOrder[b.priority] - priorityOrder[a.priority];
+            });
+
+            taskList.innerHTML = '';
+            sortedTasks.forEach(task => {
+                const li = document.createElement('li');
+                li.className = `task-item p-4 rounded-lg backdrop-blur-sm mb-2 flex justify-between items-center transition-all duration-200 ${
+                    task.priority === '高' ? 'bg-gradient-to-r from-pink-600/30 to-purple-600/30 border border-purple-400/50' : 
+                    task.priority === '中' ? 'bg-white/10 border border-white/20' : 'bg-white/5 border border-white/10'
+                }`;
+                li.innerHTML = `
+                    <div class="flex items-center">
+                        <button class="w-6 h-6 border-2 border-white rounded mr-3 flex-shrink-0 flex items-center justify-center complete-btn" data-id="${task.id}">
+                            ${task.completed ? '<i class="fa fa-check text-xs text-white"></i>' : ''}
+                        </button>
+                        <span class="task-text ${task.completed ? 'completed' : ''}" data-id="${task.id}">
+                            ${task.text}
+                            <span class="text-xs bg-black/30 px-2 py-1 rounded ml-2">${task.priority}</span>
+                        </span>
+                    </div>
+                    <button class="text-red-400 hover:text-red-200 delete-btn" data-id="${task.id}">
+                        <i class="fa fa-trash"></i>
+                    </button>
+                `;
+                taskList.appendChild(li);
+            });
+
+            // 更新统计
+            const completed = tasks.filter(t => t.completed).length;
+            completedCountEl.textContent = completed;
+            totalTasksEl.textContent = tasks.length;
+            statsContainer.classList.remove('hidden');
+        }
+
+        // 切换任务完成状态
+        document.addEventListener('click', function(e) {
+            if (e.target.classList.contains('complete-btn') || e.target.closest('.complete-btn')) {
+                const id = e.target.dataset.id || e.target.closest('.complete-btn').dataset.id;
+                tasks = tasks.map(task => 
+                    task.id == id ? { ...task, completed: !task.completed } : task
+                );
+                saveTasks();
+                renderTaskList();
+                showNotification('任务状态更新！');
+            }
+            if (e.target.classList.contains('delete-btn') || e.target.closest('.delete-btn')) {
+                const id = e.target.dataset.id || e.target.closest('.delete-btn').dataset.id;
+                if (confirm('确定要删除这个任务吗？')) {
+                    tasks = tasks.filter(task => task.id != id);
+                    saveTasks();
+                    renderTaskList();
+                    showNotification('任务已删除。');
+                }
+            }
+        });
+
+        // 番茄钟逻辑
+        function togglePomodoro() {
+            const btn = document.getElementById('startPomodoro');
+            if (timerInterval) {
+                // 停止
+                clearInterval(timerInterval);
+                timerInterval = null;
+                btn.innerHTML = '<i class="fa fa-play mr-2"></i> 开始';
+                btn.classList.remove('pomodoro-running');
+                document.getElementById('timerStatus').textContent = '已暂停';
+            } else {
+                // 开始
+                timerInterval = setInterval(() => {
+                    timeLeft--;
+                    updateTimerDisplay();
+                    
+                    if (timeLeft <= 0) {
+                        clearInterval(timerInterval);
+                        timerInterval = null;
+                        document.getElementById('timerStatus').textContent = '时间到！休息一下吧，王孜恒！';
+                        btn.innerHTML = '<i class="fa fa-replay mr-2"></i> 重新开始';
+                        triggerAlert();
+                    }
+                }, 1000);
+                btn.innerHTML = '<i class="fa fa-pause mr-2"></i> 暂停';
+                btn.classList.add('pomodoro-running');
+                document.getElementById('timerStatus').textContent = '专注中...';
+            }
+        }
+
+        function updateTimerDisplay() {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            document.getElementById('pomodoroTimer').textContent = 
+                `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        function resetPomodoro() {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            timeLeft = 25 * 60;
+            updateTimerDisplay();
+            document.getElementById('startPomodoro').innerHTML = '<i class="fa fa-play mr-2"></i> 开始';
+            document.getElementById('startPomodoro').classList.remove('pomodoro-running');
+            document.getElementById('timerStatus').textContent = '准备开始';
+        }
+
+        function triggerAlert() {
+            // 简单的震动和提示 (如果支持)
+            if (navigator.vibrate) {
+                navigator.vibrate(500);
+            }
+            // 这里可以集成浏览器通知
+            if (Notification.permission === "granted") {
+                new Notification("番茄钟提醒", { body: "专注时间结束，王孜恒该休息了！" });
+            }
+        }
+
+        // 保存数据
+        function saveTasks() {
+            // 加入王孜恒的特征Key
+            localStorage.setItem('wzh_tasks_2026', JSON.stringify(tasks));
+        }
+
+        // 通知系统
+        function showNotification(message) {
+            const notif = document.getElementById('notification');
+            const msg = document.getElementById('notificationMessage');
+            msg.textContent = message;
+            notif.classList.remove('hidden', 'translate-y-full', 'opacity-0');
+            notif.classList.add('translate-y-0', 'opacity-100');
+            
+            setTimeout(() => {
+                notif.classList.remove('translate-y-0', 'opacity-100');
+                notif.classList.add('translate-y-full', 'opacity-0');
+                setTimeout(() => notif.classList.add('hidden'), 300);
+            }, 3000);
+        }
+
+        // 检查日期重置 (模拟每日新开始)
+        function checkDateReset() {
+            const lastDate = localStorage.getItem('wzh_last_visit');
+            const today = new Date().toISOString().split('T')[0];
+            
+            if (lastDate !== today) {
+                // 模拟每日问候
+                setTimeout(() => {
+                    showNotification('新的一天开始了，王孜恒！2026年5月9日，加油！');
+                }, 1000);
+                localStorage.setItem('wzh_last_visit', today);
+            }
+        }
+
+        // 请求通知权限
+        if (Notification.permission !== "granted" && Notification.permission !== "denied") {
+            Notification.requestPermission();
+        }
+    </script>
+</body>
+</html>
